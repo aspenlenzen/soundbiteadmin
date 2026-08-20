@@ -4,6 +4,7 @@ import { supabase } from './lib/supabase';
 import RatingsPage from './pages/RatingsPage';
 import RestaurantsPage from './pages/RestaurantsPage';
 import UsersPage from './pages/UsersPage';
+import BugReportsPage from './pages/BugReportsPage';
 
 type PageDef = { slug: string; label: string; icon: ReactNode; title: string };
 
@@ -31,6 +32,12 @@ const PAGES: PageDef[] = [
     label: 'Users',
     title: 'Users',
     icon: icon('M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M15 3.13a4 4 0 0 1 0 7.75'),
+  },
+  {
+    slug: 'bugs',
+    label: 'Bug Reports',
+    title: 'Bug Reports',
+    icon: icon('m8 2 1.9 1.9M14.1 3.9 16 2M9 7.1v-1a3 3 0 1 1 6 0v1M12 20a6 6 0 0 1-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3a6 6 0 0 1-6 6Zm0 0v-9M6.5 9C4.6 8.8 3 7.1 3 5M6 13H2m1 8c0-2.1 1.7-3.9 3.8-4M21 5c0 2.1-1.6 3.8-3.5 4M22 13h-4m-.8 4c2.1.1 3.8 1.9 3.8 4'),
   },
   {
     slug: 'favorites',
@@ -235,6 +242,7 @@ function Shell() {
           {current.slug === 'ratings' && <RatingsPage />}
           {current.slug === 'restaurants' && <RestaurantsPage />}
           {current.slug === 'users' && <UsersPage />}
+          {current.slug === 'bugs' && <BugReportsPage />}
           {current.slug === 'favorites' && <Placeholder title={current.title} />}
         </main>
       </div>
