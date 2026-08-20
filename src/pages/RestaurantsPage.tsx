@@ -62,7 +62,6 @@ function EditRestaurantModal({
   const { session } = useAuth();
   const isAdmin = !!session && ADMIN_USER_IDS.has(session.user.id);
 
-  const [name, setName] = useState(row.restaurant_name ?? '');
   const [estType, setEstType] = useState(row.establishment_type ?? '');
   const [street, setStreet] = useState(row.street_address ?? '');
   const [city, setCity] = useState(row.city ?? '');
@@ -105,7 +104,7 @@ function EditRestaurantModal({
     }
     setBusy(true);
     const patch = {
-      restaurant_name: name.trim() || null,
+      restaurant_name: row.restaurant_name,
       establishment_type: estType.trim() || null,
       street_address: street.trim() || null,
       city: city.trim() || null,
@@ -137,7 +136,7 @@ function EditRestaurantModal({
       } else if (!data?.length) {
         toast({ kind: 'err', msg: 'Save blocked — only the admin account can edit restaurants.' });
       } else {
-        toast({ kind: 'ok', msg: `${name.trim() || 'Restaurant'} updated.` });
+        toast({ kind: 'ok', msg: `${row.restaurant_name || 'Restaurant'} updated.` });
         onChanged();
         onClose();
       }
@@ -153,7 +152,7 @@ function EditRestaurantModal({
       } else if (!data?.length) {
         toast({ kind: 'err', msg: 'Save blocked — only the admin account can edit restaurants.' });
       } else {
-        toast({ kind: 'ok', msg: `${name.trim() || 'Restaurant'} updated.` });
+        toast({ kind: 'ok', msg: `${row.restaurant_name || 'Restaurant'} updated.` });
         onChanged();
         onClose();
       }
