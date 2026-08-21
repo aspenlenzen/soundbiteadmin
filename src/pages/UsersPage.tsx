@@ -307,6 +307,7 @@ function UserSoundbitesModal({
 }) {
   const [soundbites, setSoundbites] = useState<UserSoundBite[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -348,6 +349,8 @@ function UserSoundbitesModal({
     load();
   }, [userId]);
 
+  const toDisplay = showAll ? soundbites : soundbites?.slice(0, 3) ?? null;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
@@ -383,8 +386,9 @@ function UserSoundbitesModal({
           ) : soundbites.length === 0 ? (
             <p className="text-center text-sm text-gray-400">No sound bites yet</p>
           ) : (
-            <div className="space-y-3">
-              {soundbites.map((bite) => (
+            <>
+              <div className="space-y-3">
+                {toDisplay?.map((bite) => (
                 <div key={bite.id} className="rounded-lg border border-gray-200 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
@@ -431,7 +435,24 @@ function UserSoundbitesModal({
                   </div>
                 </div>
               ))}
-            </div>
+              </div>
+              {soundbites.length > 3 && !showAll && (
+                <button
+                  onClick={() => setShowAll(true)}
+                  className="mt-4 w-full rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+                >
+                  View all {soundbites.length} sound bites
+                </button>
+              )}
+              {showAll && soundbites.length > 3 && (
+                <button
+                  onClick={() => setShowAll(false)}
+                  className="mt-4 w-full rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50"
+                >
+                  Show less
+                </button>
+              )}
+            </>
           )}
         </div>
 
