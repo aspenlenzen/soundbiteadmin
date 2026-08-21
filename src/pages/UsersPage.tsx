@@ -20,6 +20,18 @@ type ProfileRow = {
 
 type RatingLite = { user_id: string; sound_rating: number; created_at: string };
 
+type UserSoundBite = {
+  id: string;
+  created_at: string;
+  sound_rating: number;
+  comment: string | null;
+  room: string | null;
+  tags: string[] | null;
+  restaurant_name: string | null;
+  city: string | null;
+  google_maps_uri: string | null;
+};
+
 function Avatar({ profile, size = 36 }: { profile: ProfileRow; size?: number }) {
   const name = profile.display_name || profile.username || '?';
   if (profile.avatar_url) {
@@ -48,11 +60,13 @@ function EditUserModal({
   row,
   onClose,
   onChanged,
+  onViewSoundbites,
   toast,
 }: {
   row: ProfileRow;
   onClose: () => void;
   onChanged: () => void;
+  onViewSoundbites: () => void;
   toast: (t: Toast) => void;
 }) {
   const { session } = useAuth();
@@ -252,22 +266,182 @@ function EditUserModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-gray-100 px-6 py-4">
+        <div className="flex items-center justify-between gap-2 border-t border-gray-100 px-6 py-4">
+          <button
+            onClick={onViewSoundbites}
+            className="rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100"
+          >
+            View Sound Bites
+          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={onClose}
+              className="rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100"
+            >
+              {canEdit ? 'Cancel' : 'Close'}
+            </button>
+            {canEdit && (
+              <button
+                onClick={save}
+                disabled={busy}
+                className="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              >
+                {busy ? 'Saving…' : 'Save changes'}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function UserSoundbitesModal({
+  userId,
+  userName,
+  onClose,
+}: {
+  userId: string;
+  userName: string;
+  onClose: () => void;
+}) {
+  const [soundbites, setSoundbites] = useState<UserSoundBite[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    const load = async () => {
+      setLoadError(null);
+      const { data, error } = await supabase
+        .from('Ratings db')
+        .select(`id, created_at, sound_rating, comment, room, tags,
+          restaurant:ratings_db_google_place_id_fkey(restaurant_name, city, google_maps_uri)`)
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        setLoadError(error.message);
+        return;
+      }
+
+      setSoundbites(
+        (data ?? []).map((r: any) => ({
+          id: r.id,
+          created_at: r.created_at,
+          sound_rating: r.sound_rating,
+          comment: r.comment,
+          room: r.room,
+          tags: r.tags,
+          restaurant_name: r.restaurant?.restaurant_name,
+          city: r.restaurant?.city,
+          google_maps_uri: r.restaurant?.google_maps_uri,
+        }))
+      );
+    };
+    load();
+  }, [userId]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="border-b border-gray-100 px-6 py-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold">Sound Bites by {userName}</h2>
+            <button
+              onClick={onClose}
+              aria-label="Close"
+              className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100"
+            >
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </div>
+        </div>
+
+        <div className="px-6 py-5">
+          {loadError && (
+            <div className="rounded-lg bg-red-50 p-4 text-sm text-red-800">
+              <p className="font-semibold">Couldn't load soundbites</p>
+              <p className="mt-1">{loadError}</p>
+            </div>
+          )}
+
+          {!soundbites ? (
+            <p className="text-center text-sm text-gray-400">Loading soundbites…</p>
+          ) : soundbites.length === 0 ? (
+            <p className="text-center text-sm text-gray-400">No sound bites yet</p>
+          ) : (
+            <div className="space-y-3">
+              {soundbites.map((bite) => (
+                <div key={bite.id} className="rounded-lg border border-gray-200 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <LevelBadge rating={bite.sound_rating} />
+                        <span className="text-sm font-medium text-gray-800">
+                          {bite.restaurant_name || 'Unknown restaurant'}
+                        </span>
+                      </div>
+                      {bite.city && (
+                        <p className="mt-1 text-xs text-gray-500">{bite.city}</p>
+                      )}
+                      {bite.comment && (
+                        <p className="mt-2 text-sm text-gray-700">"{bite.comment}"</p>
+                      )}
+                      {bite.tags && bite.tags.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {bite.tags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="inline-block rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600"
+                            >
+                              {tagLabel(tag)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <p className="mt-2 text-xs text-gray-400">
+                        {formatInTz(bite.created_at, null, { year: 'numeric', month: 'long', day: 'numeric' })}
+                        {bite.room && ` · ${bite.room}`}
+                      </p>
+                    </div>
+                    {bite.google_maps_uri && (
+                      <a
+                        href={bite.google_maps_uri}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex-shrink-0 rounded-lg p-2 text-gray-400 hover:bg-gray-100"
+                        title="View on Google Maps"
+                      >
+                        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z" /></svg>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="border-t border-gray-100 px-6 py-4">
           <button
             onClick={onClose}
             className="rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100"
           >
-            {canEdit ? 'Cancel' : 'Close'}
+            Close
           </button>
-          {canEdit && (
-            <button
-              onClick={save}
-              disabled={busy}
-              className="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-            >
-              {busy ? 'Saving…' : 'Save changes'}
-            </button>
-          )}
         </div>
       </div>
     </div>
@@ -279,6 +453,7 @@ export default function UsersPage() {
   const [ratings, setRatings] = useState<RatingLite[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editing, setEditing] = useState<ProfileRow | null>(null);
+  const [viewingSoundbites, setViewingSoundbites] = useState<string | null>(null);
   const { show: showToast, node: toastNode } = useToast();
 
   const load = useCallback(async () => {
@@ -466,7 +641,16 @@ export default function UsersPage() {
           row={editing}
           onClose={() => setEditing(null)}
           onChanged={load}
+          onViewSoundbites={() => setViewingSoundbites(editing.id)}
           toast={showToast}
+        />
+      )}
+
+      {viewingSoundbites && editing && (
+        <UserSoundbitesModal
+          userId={viewingSoundbites}
+          userName={editing.display_name || editing.username || 'User'}
+          onClose={() => setViewingSoundbites(null)}
         />
       )}
 
