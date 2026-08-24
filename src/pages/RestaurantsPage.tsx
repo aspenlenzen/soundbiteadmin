@@ -3,8 +3,9 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/auth';
 import { ADMIN_USER_IDS } from '../lib/config';
 import { formatInTz } from '../lib/datetime';
-import { LEVELS } from '../lib/levels';
+import { LEVELS, tagLabel } from '../lib/levels';
 import { LevelBadge, StatTile, useToast, type Toast } from '../components/ui';
+import type { Rating } from '../lib/types';
 
 type RestaurantRow = {
   google_place_id: string;
@@ -59,7 +60,7 @@ function EditRestaurantModal({
   onChanged: () => void;
   toast: (t: Toast) => void;
 }) {
-  const { session } = useAuth();
+  const { session, profileFor } = useAuth();
   const isAdmin = !!session && ADMIN_USER_IDS.has(session.user.id);
 
   const [estType, setEstType] = useState(row.establishment_type ?? '');
@@ -73,6 +74,24 @@ function EditRestaurantModal({
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmPlaceId, setConfirmPlaceId] = useState(false);
+  const [soundbites, setSoundbites] = useState<Rating[] | null>(null);
+  const [soundbitesLoading, setSoundbitesLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchSoundbites = async () => {
+      setSoundbitesLoading(true);
+      const { data, error } = await supabase
+        .from('Ratings db')
+        .select('id, created_at, sound_rating, comment, room, tags, user_id, rated_datetime')
+        .eq('google_place_id', row.google_place_id)
+        .order('created_at', { ascending: false });
+      if (!error) {
+        setSoundbites((data ?? []) as Rating[]);
+      }
+      setSoundbitesLoading(false);
+    };
+    fetchSoundbites();
+  }, [row.google_place_id]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -187,7 +206,7 @@ function EditRestaurantModal({
       onClick={onClose}
     >
       <div
-        className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-xl"
+        className="max-h-[95vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="border-b border-gray-100 px-6 py-4">
@@ -295,6 +314,49 @@ function EditRestaurantModal({
             </label>
           </div>
         </div>
+
+        {soundbites && soundbites.length > 0 && (
+          <div className="border-t border-gray-100">
+            <div className="px-6 py-4">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3">Sound Bites</h3>
+              <div className="space-y-3 max-h-48 overflow-y-auto">
+                {soundbites.map((bite) => (
+                  <div key={bite.id} className="flex gap-3 pb-3 border-b border-gray-100 last:border-0 last:pb-0">
+                    <div className="flex-shrink-0">
+                      <LevelBadge rating={bite.sound_rating} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex-1">
+                          {bite.comment && (
+                            <p className="text-sm text-gray-700 mb-1.5">{bite.comment}</p>
+                          )}
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                            {bite.room && (
+                              <span className="bg-gray-100 px-2 py-0.5 rounded text-gray-600">{bite.room}</span>
+                            )}
+                            {bite.tags && bite.tags.length > 0 && (
+                              bite.tags.map((tag) => (
+                                <span key={tag} className="bg-gray-100 px-2 py-0.5 rounded text-gray-600">
+                                  {tagLabel(tag)}
+                                </span>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                        <div className="text-right flex-shrink-0">
+                          <p className="text-[11px] text-gray-400 whitespace-nowrap">
+                            {formatInTz(bite.created_at, null, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="flex items-center justify-between border-t border-gray-100 px-6 py-4">
           {confirmPlaceId ? (
