@@ -17,6 +17,7 @@ export const levelFor = (rating: number | null | undefined): LevelDef | null =>
 
 // Rooms the app offers when posting a bite (mirrors src/data/biteOptions.ts).
 export const APP_ROOMS = [
+  'Main Room',
   'Front Room',
   'Back Room',
   'Bar',
@@ -47,6 +48,7 @@ export const TAGS = [
   'Has boardgames',
   'Takeaway Only',
   'Standing Room Only',
+  'Wheelchair Accessible',
 ];
 
 const TAG_EMOJI: Record<string, string> = {
@@ -62,6 +64,7 @@ const TAG_EMOJI: Record<string, string> = {
   'Takeaway Only': '🥡',
   'Standing Room Only': '🧍',
   'Has boardgames': '🎲',
+  'Wheelchair Accessible': '♿',
 };
 
 export const tagLabel = (tag: string) => (TAG_EMOJI[tag] ? `${TAG_EMOJI[tag]} ${tag}` : tag);
