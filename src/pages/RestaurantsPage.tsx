@@ -60,7 +60,7 @@ function EditRestaurantModal({
   onChanged: () => void;
   toast: (t: Toast) => void;
 }) {
-  const { session, profileFor } = useAuth();
+  const { session } = useAuth();
   const isAdmin = !!session && ADMIN_USER_IDS.has(session.user.id);
 
   const [estType, setEstType] = useState(row.establishment_type ?? '');
@@ -75,11 +75,9 @@ function EditRestaurantModal({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmPlaceId, setConfirmPlaceId] = useState(false);
   const [soundbites, setSoundbites] = useState<Rating[] | null>(null);
-  const [soundbitesLoading, setSoundbitesLoading] = useState(true);
 
   useEffect(() => {
     const fetchSoundbites = async () => {
-      setSoundbitesLoading(true);
       const { data, error } = await supabase
         .from('Ratings db')
         .select('id, created_at, sound_rating, comment, room, tags, user_id, rated_datetime')
@@ -88,7 +86,6 @@ function EditRestaurantModal({
       if (!error) {
         setSoundbites((data ?? []) as Rating[]);
       }
-      setSoundbitesLoading(false);
     };
     fetchSoundbites();
   }, [row.google_place_id]);
@@ -453,6 +450,7 @@ function AddRestaurantModal({
   const [postal, setPostal] = useState('');
   const [website, setWebsite] = useState('');
   const [phone, setPhone] = useState('');
+  const [placeId, setPlaceId] = useState('');
   const [mapsUri, setMapsUri] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -475,10 +473,12 @@ function AddRestaurantModal({
 
   const create = async () => {
     setBusy(true);
-    // Manually-added restaurants have no Google Place ID, so mint a synthetic
-    // unique key (the column is the primary key and required). The "manual-"
-    // prefix keeps it clearly distinct from Google's "ChIJ…" ids.
-    const id = `manual-${crypto.randomUUID()}`;
+    // Prefer a real Google Place ID so this row matches Google's record (the
+    // place search upserts on google_place_id, so it updates this row instead
+    // of adding a duplicate). Otherwise mint a synthetic unique key: the column
+    // is the primary key and required. The "manual-" prefix keeps it clearly
+    // distinct from Google's "ChIJ…" ids.
+    const id = placeId.trim() || `manual-${crypto.randomUUID()}`;
     const { data, error } = await supabase
       .from('Restaurants db')
       .insert({
@@ -498,7 +498,12 @@ function AddRestaurantModal({
       .select('google_place_id');
     setBusy(false);
     if (error) {
-      toast({ kind: 'err', msg: `Add failed: ${error.message}` });
+      // 23505 = unique violation: a row with this Place ID already exists.
+      const msg =
+        error.code === '23505'
+          ? 'A restaurant with that Google Place ID already exists.'
+          : `Add failed: ${error.message}`;
+      toast({ kind: 'err', msg });
     } else if (!data?.length) {
       toast({ kind: 'err', msg: 'Add blocked — only the admin account can add restaurants.' });
     } else {
@@ -598,6 +603,16 @@ function AddRestaurantModal({
               <input value={phone} disabled={disabled} onChange={(e) => setPhone(e.target.value)} className={field} />
             </label>
           </div>
+          <label className="block text-sm font-semibold text-gray-700">
+            Google Place ID
+            <input
+              value={placeId}
+              disabled={disabled}
+              onChange={(e) => setPlaceId(e.target.value)}
+              placeholder="Optional — e.g. ChIJ… (blank = manual ID)"
+              className={field}
+            />
+          </label>
           <label className="block text-sm font-semibold text-gray-700">
             Google Maps URL
             <input
