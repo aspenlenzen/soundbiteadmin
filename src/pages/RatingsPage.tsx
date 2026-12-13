@@ -7,6 +7,7 @@ import { formatInTz, fromDatetimeLocal, toDatetimeLocal } from '../lib/datetime'
 import SoundLevelSlider from '../components/SoundLevelSlider';
 import { LevelBadge, StatTile, useToast, type Toast } from '../components/ui';
 import type { Rating, RestaurantOption } from '../lib/types';
+import { EditRestaurantModal, RESTAURANT_SELECT, type RestaurantRow } from './RestaurantsPage';
 
 const SELECT = `id, created_at, google_place_id, sound_rating, comment, room, rated_datetime, tags, user_id, rated_timezone,
   restaurant:ratings_db_google_place_id_fkey(restaurant_name, city, google_maps_uri)`;
@@ -855,8 +856,9 @@ export default function RatingsPage() {
   const [adding, setAdding] = useState(false);
   const { show: showToast, node: toastNode } = useToast();
   const [restaurants, setRestaurants] = useState<RestaurantOption[] | null>(null);
+  const [openRestaurant, setOpenRestaurant] = useState<RestaurantRow | null>(null);
 
-  useEffect(() => {
+  const loadRestaurants = useCallback(() => {
     supabase
       .from('Restaurants db')
       .select('google_place_id, restaurant_name, city')
@@ -864,6 +866,26 @@ export default function RatingsPage() {
       .limit(1000)
       .then(({ data }) => setRestaurants((data ?? []) as RestaurantOption[]));
   }, []);
+
+  useEffect(() => {
+    loadRestaurants();
+  }, [loadRestaurants]);
+
+  // Opens the same details modal as the Restaurants tab, using the full row.
+  const openRestaurantDetails = async (placeId: string) => {
+    const { data, error } = await supabase
+      .from('Restaurants db')
+      .select(RESTAURANT_SELECT)
+      .eq('google_place_id', placeId)
+      .maybeSingle();
+    if (error) {
+      showToast({ kind: 'err', msg: `Couldn't open restaurant: ${error.message}` });
+    } else if (!data) {
+      showToast({ kind: 'err', msg: 'That restaurant no longer exists.' });
+    } else {
+      setOpenRestaurant(data as RestaurantRow);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -1250,9 +1272,19 @@ export default function RatingsPage() {
                 </td>
                 <td className="sticky left-[14rem] z-10 w-[13rem] min-w-[13rem] max-w-[13rem] border-r border-gray-200 bg-white px-4 py-3 shadow-[6px_0_8px_-6px_rgba(0,0,0,0.10)] group-hover:bg-gray-50">
                   <p className="truncate font-medium">
-                    {r.restaurant?.restaurant_name ?? (
-                      <span className="text-gray-400 italic">unknown</span>
-                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openRestaurantDetails(r.google_place_id);
+                      }}
+                      title="Open restaurant details"
+                      className="max-w-full cursor-pointer truncate text-left hover:text-[var(--accent)] hover:underline"
+                    >
+                      {r.restaurant?.restaurant_name ?? (
+                        <span className="text-gray-400 italic">unknown</span>
+                      )}
+                    </button>
                     {r.restaurant?.google_maps_uri && (
                       <a
                         href={r.restaurant.google_maps_uri}
@@ -1329,6 +1361,18 @@ export default function RatingsPage() {
           restaurants={restaurants}
           onClose={() => setEditing(null)}
           onChanged={load}
+          toast={showToast}
+        />
+      )}
+
+      {openRestaurant && (
+        <EditRestaurantModal
+          row={openRestaurant}
+          onClose={() => setOpenRestaurant(null)}
+          onChanged={() => {
+            load();
+            loadRestaurants();
+          }}
           toast={showToast}
         />
       )}

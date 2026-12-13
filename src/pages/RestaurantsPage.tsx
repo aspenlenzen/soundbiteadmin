@@ -7,7 +7,7 @@ import { LEVELS, tagLabel } from '../lib/levels';
 import { LevelBadge, StatTile, useToast, type Toast } from '../components/ui';
 import type { Rating } from '../lib/types';
 
-type RestaurantRow = {
+export type RestaurantRow = {
   google_place_id: string;
   restaurant_name: string | null;
   street_address: string | null;
@@ -29,7 +29,7 @@ type RestaurantRow = {
   created_at: string;
 };
 
-const SELECT =
+export const RESTAURANT_SELECT =
   'google_place_id, restaurant_name, street_address, city, state, postal_code, full_address, establishment_type, primary_type, rating_count, overall_average, google_rating, google_rating_count, google_price_level, google_website, google_phone_number, google_maps_uri, source, created_at';
 
 type SortKey = 'name' | 'city' | 'type' | 'level' | 'bites' | 'google';
@@ -49,7 +49,7 @@ const prettyType = (r: RestaurantRow): string | null => {
 const fmtAvg = (avg: number | null): string =>
   avg == null ? '' : String(Math.round(avg * 100) / 100);
 
-function EditRestaurantModal({
+export function EditRestaurantModal({
   row,
   onClose,
   onChanged,
@@ -665,7 +665,7 @@ export default function RestaurantsPage() {
     setLoadError(null);
     const { data, error } = await supabase
       .from('Restaurants db')
-      .select(SELECT)
+      .select(RESTAURANT_SELECT)
       .order('restaurant_name')
       .limit(1000);
     if (error) setLoadError(error.message);
